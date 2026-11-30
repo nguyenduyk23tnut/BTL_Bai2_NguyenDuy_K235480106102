@@ -3,41 +3,18 @@
 
 ---
 
-### TRANG BÌA & THÔNG TIN ĐỊNH DANH
-
 * **Họ và tên sinh viên:** Nguyễn Duy
-* **Biệt danh / Username:** `nguyenduyk23tnut`
 * **Mã số sinh viên (MSSV):** `K235480106102`
 * **Lớp:** `K59KTP`
-* **Đơn vị đào tạo:** Trường Đại học Kỹ thuật Công nghiệp Thái Nguyên (TNUT)
+* **Trường:** Trường Đại học Kỹ thuật Công nghiệp Thái Nguyên 
 * **Tên học phần:** Lập trình Web
-* **Tên miền chính:** `laptrinhwebn4.id.vn`
-* **Tên miền phụ triển khai:** `web1.laptrinhwebn4.id.vn`, `web2.laptrinhwebn4.id.vn`
-* **Tên Cloudflare Tunnel:** `NguyenDuy`
-* **Endpoint RESTful API:** `/api/duy`
-* **Thư mục triển khai trên máy ảo Ubuntu:** `~/BTL_Bai2_NguyenDuy_K235480106102`
-* **Kho mã nguồn GitHub:** `https://github.com/nguyenduyk23tnut/BTL_Bai2_NguyenDuy_K235480106102`
-
----
-
-### MỤC LỤC BÁO CÁO
-
-* **Chương 1:** Tổng quan bài toán, mục tiêu và kiến trúc hệ thống Bài tập 2
-* **Chương 2:** Tìm hiểu chuyên sâu cơ chế RESTful API, Reverse Proxy và lập trình bất đồng bộ
-* **Chương 3:** Phân tích, thiết kế và hiện thực chi tiết các thành phần của hệ thống
-* **Chương 4:** Quy trình kiểm thử, xử lý sự cố thực tế và quản lý mã nguồn trên GitHub
-* **Chương 5:** Đánh giá kết quả đạt được, hạn chế hiện tại và định hướng phát triển
-* **Phụ lục:** Danh mục ảnh minh chứng và bảng tổng hợp cấu hình, endpoint, mã trạng thái
 
 ---
 
 ## CHƯƠNG 1: TỔNG QUAN BÀI TOÁN, MỤC TIÊU VÀ KIẾN TRÚC HỆ THỐNG BÀI TẬP 2
 
-### 1.1. Bối cảnh thực hiện và mục tiêu của Bài tập 2
+### 1.1.Mục tiêu
 
-Trong quá trình học tập học phần **Lập trình Web**, hạ tầng thực hành của sinh viên **Nguyễn Duy** (`K235480106102`, lớp `K59KTP`, biệt danh `nguyenduyk23tnut`) được xây dựng trên máy ảo Ubuntu Linux chạy trong VMware Workstation, sử dụng Docker để cô lập các dịch vụ cốt lõi và kết nối ra mạng Internet thông qua **Cloudflare Tunnel** mang tên `NguyenDuy` với tên miền `laptrinhwebn4.id.vn`.
-
-Nếu **Bài tập 1** tập trung dựng nền tảng hạ tầng container, cấu hình tên miền phụ (`web1.laptrinhwebn4.id.vn`, `web2.laptrinhwebn4.id.vn`) phục vụ nội dung trang web và thiết lập đường hầm kết nối an toàn, thì **Bài tập 2** giải quyết bước chuyển dịch quan trọng từ website tĩnh sang hệ thống ứng dụng web có giao tiếp API động theo mô hình client-server nhiều tầng:
 
 1. **Xây dựng dịch vụ RESTful API trên Node-RED (`GET /api/duy`):** Thiết kế luồng xử lý HTTP request theo mô hình luồng thông điệp (`msg`) gồm 3 node (`http in` -> `function` -> `http response`), xử lý mảng dữ liệu xoay quanh tên và biệt danh cá nhân của **Nguyễn Duy** (`nguyenduyk23tnut`, `duy_k23`, `nguyenduy_web`), tính toán tổng chỉ số, phân loại mức (`Thấp`, `Trung bình`, `Cao`) và trả về chuẩn JSON UTF-8.
 2. **Cấu hình định tuyến Reverse Proxy bằng Nginx (`location /api/`):** Thiết lập chuyển tiếp lưu lượng đường dẫn `/api/` từ máy chủ web Nginx sang container `btl_nodered` trên cổng `1880` trong mạng nội bộ Docker, đồng thời bảo toàn các header HTTP quan trọng (`Host`, `X-Real-IP`, `X-Forwarded-For`, `X-Forwarded-Proto`).
@@ -52,36 +29,9 @@ Hệ thống Bài tập 2 được tổ chức theo kiến trúc phân tầng r�
 * **Tầng cổng kết nối & định tuyến (Cloudflare Tunnel `NguyenDuy` + Nginx `btl_nginx`):** Cloudflare cung cấp kết nối HTTPS từ phía người dùng tới tunnel `NguyenDuy` (chạy thông qua container `btl_cloudflared`). Khi yêu cầu đi vào container `btl_nginx`, Nginx phân luồng dựa trên URL: các yêu cầu trang chủ/tài nguyên tĩnh đi vào `location /`, còn các yêu cầu `/api/...` đi vào `location /api/` và được chuyển tiếp nội bộ tới `http://btl_nodered:1880`.
 * **Tầng xử lý nghiệp vụ API (Node-RED `btl_nodered`):** Tiếp nhận yêu cầu `GET /api/duy` tại node `http in`, thực thi logic JavaScript trong node `function` để tổng hợp chỉ số và gắn nhãn mức độ, sau đó trả về đối tượng JSON kèm mã trạng thái HTTP `200` thông qua node `http response`.
 
-```text
-+-----------------------------------------------------------------------+
-|                           TRÌNH DUYỆT WEB                           |
-|          https://web1.laptrinhwebn4.id.vn  &  .../api/duy             |
-+-----------------------------------+-----------------------------------+
-                                    | HTTPS (TLS do Cloudflare quản lý)
-                                    v
-+-----------------------------------------------------------------------+
-|                    MẠNG BIÊN CLOUDFLARE & TUNNEL                      |
-|                  Tunnel Name: NguyenDuy (btl_cloudflared)             |
-+-----------------------------------+-----------------------------------+
-                                    | Mạng Docker nội bộ
-                                    v
-+-----------------------------------------------------------------------+
-|                    REVERSE PROXY NGINX (btl_nginx)                    |
-|  server_name web1.laptrinhwebn4.id.vn / web2.laptrinhwebn4.id.vn      |
-|   - location /    --> /usr/share/nginx/html/web1/index.html         |
-|   - location /api/--> proxy_pass http://btl_nodered:1880              |
-+-----------------------------------+-----------------------------------+
-                                    | HTTP nội bộ (port 1880)
-                                    v
-+-----------------------------------------------------------------------+
-|                   BACKEND API NODE-RED (btl_nodered)                  |
-|   [http in: GET /api/duy] -> [function] -> [http response: 200]     |
-+-----------------------------------------------------------------------+
-```
 
 ### 1.3. Cấu trúc thư mục dự án Bài tập 2
 
-Để tách bạch hoàn toàn với Bài tập 1 và thuận tiện cho việc chấm bài, đối chiếu mã nguồn cũng như bổ sung ảnh minh chứng sau này, cấu trúc thư mục của Bài tập 2 được tổ chức như sau:
 
 ```text
 BTL_Bai2_NguyenDuy_K235480106102/
@@ -94,10 +44,7 @@ BTL_Bai2_NguyenDuy_K235480106102/
 ├── web1/
 │   └── index.html
 └── images/
-    ├── bt2_01_nodered_flow.png
-    ├── bt2_02_nginx_proxy.png
-    ├── bt2_03_api_json.png
-    └── bt2_04_web1_fetch.png
+
 ```
 
 ---
@@ -231,7 +178,6 @@ return msg;
 
 Sau khi nối dây đầy đủ và bấm **Deploy**, Node-RED kích hoạt endpoint `GET /api/duy` để sẵn sàng nhận yêu cầu.
 
-![Luồng API /api/duy trên Node-RED sau khi cấu hình và Deploy](images/bt2_01_nodered_flow.png)
 
 ### 3.3. Hiện thực cấu hình Nginx Reverse Proxy (`nginx/conf.d/default.conf`)
 
@@ -285,9 +231,6 @@ Lệnh kiểm tra cú pháp và nạp lại cấu hình không gián đoạn d�
 sudo docker exec btl_nginx nginx -t && sudo docker exec btl_nginx nginx -s reload
 ```
 
-![Cấu hình Nginx location /api/ và kiểm tra reload thành công](images/bt2_02_nginx_proxy.png)
-
-![Kết quả JSON trả về từ https://web1.laptrinhwebn4.id.vn/api/duy](images/bt2_03_api_json.png)
 
 ### 3.4. Hiện thực giao diện Frontend (`web1/index.html`)
 
@@ -389,7 +332,6 @@ Giao diện `web1/index.html` gồm hai khối chính:
 </html>
 ```
 
-![Giao diện web1.laptrinhwebn4.id.vn hiển thị dữ liệu lấy từ API /api/duy](images/bt2_04_web1_fetch.png)
 
 ---
 
@@ -398,9 +340,16 @@ Giao diện `web1/index.html` gồm hai khối chính:
 ### 4.1. Kịch bản kiểm thử tích hợp hệ thống
 
 1. **Kiểm thử luồng Node-RED và Deploy:** Xác nhận 3 node `http in` -> `function` -> `http response` nối liền mạch, không có cảnh báo thiếu cấu hình bắt buộc, và thao tác **Deploy** hoàn tất không báo lỗi.
+<img width="1919" height="1079" alt="image" src="https://github.com/user-attachments/assets/2408dd4e-1c23-4ed1-b1d7-c63fe979492f" />
+
 2. **Kiểm thử cấu hình Nginx:** Chạy `sudo docker exec btl_nginx nginx -t` để kiểm tra cú pháp tệp `/etc/nginx/nginx.conf` và `/etc/nginx/conf.d/*.conf`, xác nhận `syntax is ok` và `test is successful`, sau đó chạy `nginx -s reload`.
+<img width="1919" height="1078" alt="image" src="https://github.com/user-attachments/assets/282dd858-0ed4-4d71-bd78-54dd5a663478" />
+
 3. **Kiểm thử trực tiếp endpoint API qua HTTPS:** Truy cập `https://web1.laptrinhwebn4.id.vn/api/duy` trên trình duyệt, kiểm tra mã trạng thái `200`, nội dung tiếng Việt hiển thị đúng UTF-8 và giá trị `tong_chi_so` bằng `750` (`120 + 250 + 380`).
+<img width="1919" height="1079" alt="image" src="https://github.com/user-attachments/assets/300518b1-97c1-4b18-bd9b-998e78da47cb" />
+
 4. **Kiểm thử giao diện web qua HTTPS:** Truy cập `https://web1.laptrinhwebn4.id.vn`, xác minh thông tin cá nhân của Nguyễn Duy (`nguyenduyk23tnut`, `K235480106102`, `K59KTP`), bảng 3 dòng dữ liệu được dựng đầy đủ và khối JSON phản hồi khớp với dữ liệu từ `/api/duy`.
+<img width="1905" height="1076" alt="image" src="https://github.com/user-attachments/assets/1b6fb43c-29b7-4439-963e-ef86547768b1" />
 
 ### 4.2. Tổng hợp các sự cố thực tế phát sinh và cách khắc phục
 
@@ -409,28 +358,7 @@ Giao diện `web1/index.html` gồm hai khối chính:
 * **Lỗi `Chưa biết định danh tác giả` khi `git commit`:** Thiết lập `git config --global user.name "Nguyen Duy"` và `git config --global user.email "k235480106102@tnut.edu.vn"`.
 * **Xác thực đẩy code (`git push`) qua HTTPS lên GitHub:** Sử dụng **Personal Access Token (classic)** có quyền `repo` tại mục `Password for 'https://nguyenduyk23tnut@github.com':` để đẩy nhánh `main` lên GitHub.
 
-### 4.3. Quy trình quản lý và cập nhật mã nguồn trên GitHub
 
-```bash
-cd ~/BTL_Bai2_NguyenDuy_K235480106102
-git config --global user.name "Nguyen Duy"
-git config --global user.email "k235480106102@tnut.edu.vn"
-git init
-git branch -M main
-git add .
-git commit -m "Bai tap 2 - Nguyen Duy K235480106102 K59KTP"
-git remote add origin https://github.com/nguyenduyk23tnut/BTL_Bai2_NguyenDuy_K235480106102.git
-git push -u origin main
-```
-
-Khi bổ sung thêm ảnh minh chứng vào thư mục `images/` sau khi chụp xong:
-
-```bash
-cd ~/BTL_Bai2_NguyenDuy_K235480106102
-git add images/
-git commit -m "Them anh minh chung Bai tap 2"
-git push
-```
 
 ---
 
@@ -452,26 +380,3 @@ git push
 3. **Chuẩn hóa xử lý lỗi:** Bổ sung node `catch` và `debug` có kiểm soát trong Node-RED, chuẩn hóa cấu trúc phản hồi lỗi JSON cho từng mã trạng thái HTTP.
 
 ---
-
-## PHỤ LỤC: DANH MỤC ẢNH MINH CHỨNG VÀ BẢNG TRA CỨU NHANH
-
-### A. Danh mục ảnh minh chứng Bài tập 2 (lưu tại thư mục `images/`)
-
-| Tên tệp ảnh | Nội dung minh chứng | Vị trí tham chiếu trong báo cáo |
-| :--- | :--- | :--- |
-| `images/bt2_01_nodered_flow.png` | Luồng 3 node (`http in` `GET /api/duy` -> `function` -> `http response` `200`) trên Node-RED sau khi Deploy. | Mục 3.2 |
-| `images/bt2_02_nginx_proxy.png` | Cấu hình `location /api/` trỏ tới `http://btl_nodered:1880` trong `default.conf` và kết quả `nginx -t` / `nginx -s reload`. | Mục 3.3 |
-| `images/bt2_03_api_json.png` | Kết quả truy cập trực tiếp `https://web1.laptrinhwebn4.id.vn/api/duy` qua HTTPS hiển thị JSON UTF-8. | Mục 3.3 / 4.1 |
-| `images/bt2_04_web1_fetch.png` | Giao diện `https://web1.laptrinhwebn4.id.vn` hiển thị thông tin Nguyễn Duy (`nguyenduyk23tnut`) và bảng dữ liệu tải từ API. | Mục 3.4 / 4.1 |
-
-### B. Bảng tra cứu nhanh các thông số cấu hình chính
-
-| Hạng mục | Giá trị sử dụng trong Bài tập 2 |
-| :--- | :--- |
-| Sinh viên / Biệt danh | Nguyễn Duy — `nguyenduyk23tnut` |
-| MSSV / Lớp / Học phần | `K235480106102` — `K59KTP` — Lập trình Web |
-| Tên miền & Tunnel | `laptrinhwebn4.id.vn` (`web1`, `web2`) — Tunnel `NguyenDuy` |
-| Endpoint API | `GET /api/duy` |
-| Dịch vụ proxy nội bộ | `http://btl_nodered:1880` (qua `btl_nginx` trên cổng `80`) |
-| Mã trạng thái HTTP thành công | `200` (`ok: 1`, `msg: "thành công"`) |
-| Repository GitHub | `https://github.com/nguyenduyk23tnut/BTL_Bai2_NguyenDuy_K235480106102` |
