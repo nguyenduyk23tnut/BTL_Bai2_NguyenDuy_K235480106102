@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nguyễn Duy - nguyenduyk23tnut</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 36px; background: #f8fafc; color: #0f172a; }
+    .box { background: #fff; padding: 20px; border-radius: 8px; border: 1px solid #cbd5e1; max-width: 800px; margin-bottom: 18px; }
+    button { background: #2563eb; color: #fff; border: none; padding: 9px 16px; border-radius: 6px; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin-top: 14px; }
+    th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
+    th { background: #e2e8f0; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 6px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>Web 1 - laptrinhwebn4.id.vn</h1>
+    <p><strong>Họ và tên:</strong> Nguyễn Duy</p>
+    <p><strong>Biệt danh:</strong> nguyenduyk23tnut</p>
+    <p><strong>Mã sinh viên:</strong> K235480106102</p>
+    <p><strong>Lớp:</strong> K59KTP</p>
+    <p><strong>Tên học phần:</strong> Lập trình Web</p>
+  </div>
+
+  <div class="box">
+    <h2>Dữ liệu từ API (<code>/api/duy</code>)</h2>
+    <button onclick="taiDuLieu()">Tải dữ liệu</button>
+    <p id="trangThai"></p>
+    <p id="tongQuan"></p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>STT</th>
+          <th>Tên</th>
+          <th>Biệt danh</th>
+          <th>MSSV</th>
+          <th>Lớp</th>
+          <th>Chỉ số</th>
+          <th>Mức</th>
+        </tr>
+      </thead>
+      <tbody id="bangDuLieu">
+        <tr><td colspan="7">Đang tải...</td></tr>
+      </tbody>
+    </table>
+
+    <h3>JSON phản hồi:</h3>
+    <pre id="jsonOut">{}</pre>
+  </div>
+
+  <script>
+    async function taiDuLieu() {
+      const trangThai = document.getElementById("trangThai");
+      const tongQuan = document.getElementById("tongQuan");
+      const bangDuLieu = document.getElementById("bangDuLieu");
+      const jsonOut = document.getElementById("jsonOut");
+
+      trangThai.textContent = "Đang gọi /api/duy...";
+      try {
+        const res = await fetch("/api/duy");
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        jsonOut.textContent = JSON.stringify(data, null, 2);
+
+        if (data.ok === 1) {
+          trangThai.textContent = "Trạng thái: " + data.msg + " (ok = " + data.ok + ")";
+          tongQuan.textContent = "Tên: " + data.ten + " | Biệt danh: " + data.biet_danh + " | Tổng chỉ số: " + data.tong_chi_so;
+          bangDuLieu.innerHTML = data.danh_sach.map(row => `
+            <tr>
+              <td>${row.stt}</td>
+              <td>${row.ten}</td>
+              <td>${row.biet_danh}</td>
+              <td>${row.mssv}</td>
+              <td>${row.lop}</td>
+              <td>${row.chi_so}</td>
+              <td>${row.muc}</td>
+            </tr>
+          `).join("");
+        }
+      } catch (e) {
+        trangThai.textContent = "Lỗi: " + e.message;
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", taiDuLieu);
+  </script>
+</body>
+</html>
